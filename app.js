@@ -135,20 +135,11 @@ function status(g) {
 }
 
 /* ---------- views ---------- */
-function pair(state) { // apart: nobody ready, near: one ready, together: both
-  const d = { apart: 62, near: 44, together: 22 }[state], y = 78, r = 58;
-  const h = Math.sqrt(r * r - d * d), lens = d < r ? `<path d="M160 ${y - h}A${r} ${r} 0 0 1 160 ${y + h}A${r} ${r} 0 0 1 160 ${y - h}Z" fill="#ffd23f"/>` : '';
-  const eye = (x, look) => `<circle cx="${x}" cy="${y - 10}" r="8" fill="#fff"/><circle cx="${x + look}" cy="${y - 9}" r="4" fill="#2b0f1d"/>`;
-  const shut = x => `<path d="M${x - 7} ${y - 9}q7 7 14 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`;
-  const L = 160 - d, R = 160 + d, off = state === 'together' ? 36 : 6, e = state === 'apart' ? shut : null;
-  const mouth = x => `<path d="M${x - 9} ${y + 13}q9 ${state === 'together' ? 13 : 7} 18 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`;
-  const aEyes = [L - off - 11, L - off + 13], bEyes = [R + off - 13, R + off + 11];
-  return `<svg class="pair" viewBox="30 10 260 138" aria-hidden="true"><ellipse cx="160" cy="140" rx="${d + 48}" ry="5" fill="#2b0f1d" opacity=".18"/>
-  <circle cx="${L}" cy="${y}" r="${r}" fill="#f2512f"/><circle cx="${R}" cy="${y}" r="${r}" fill="#2b4be0"/>${lens}
-  ${aEyes.map(x => e ? e(x) : eye(x, 3)).join('')}${bEyes.map(x => e ? e(x) : eye(x, -3)).join('')}${mouth(L - off + 1)}${mouth(R + off - 1)}</svg>`;
-}
+const kind = s => { const a = (docs.a && docs.a.c) || 'bear'; return s === 'a' ? a : a === 'bear' ? 'panda' : 'bear'; };
+const pair = state => couple(state, room ? kind('a') : draft.c || 'bear');
 const btn = (act, label, cls = '', v = '', x = '') => `<button class="${cls}" data-act="${act}" data-v="${esc(v)}" ${x}>${label}</button>`;
-const say = (who, label, text) => `<div class="say ${who}"><small>${esc(label)}</small><b>${esc(text)}</b></div>`;
+const say = (who, label, text) => `<div class="who ${who === 'b' ? 'r' : ''}">${face(kind(who))}<div class="say ${kind(who)}"><small>${esc(label)}</small><b>${esc(text)}</b></div></div>`;
+const chooser = (act, now) => `<div class="pick">${[['bear', 'Bear'], ['panda', 'Panda']].map(([c, n]) => `<button type="button" data-act="${act}" data-v="${c}" aria-pressed="${now === c}">${face(c)}${n}</button>`).join('')}</div>`;
 const field = (id, label, ph, area) => area
   ? `<textarea id="${id}" aria-label="${esc(label)}" placeholder="${esc(ph)}" maxlength="1500">${esc(draft[id])}</textarea>`
   : `<input id="${id}" aria-label="${esc(label)}" placeholder="${esc(ph)}" maxlength="120" autocomplete="off" value="${esc(draft[id])}">`;
@@ -156,7 +147,7 @@ const field = (id, label, ph, area) => area
 function vStart() {
   const last = store.get('last');
   return `${pair('together')}<h1>Honestly</h1><p>Small honesty games for two phones. Nobody sees an answer until you've both given one.</p>
-  <form class="col" data-form="create">${field('name', 'Your name', 'Your name')}<button class="go">Open a room</button></form>
+  <form class="col" data-form="create">${field('name', 'Your name', 'Your name')}${chooser('char', draft.c || 'bear')}<button class="go">Open a room</button></form>
   <form class="col" data-form="code"><label for="code">Got a room code?</label><div class="lie"><input id="code" placeholder="6 letters or numbers" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(draft.code)}"><button>Join</button></div></form>
   ${last ? btn('back', 'Go back to our last room', 'link') : ''}`;
 }
@@ -172,10 +163,9 @@ function vHome() {
   const here = docs[other()], net = clients.some(c => c.connected);
   return `<div class="top"><h1>Honestly</h1><span class="small soft">${net ? 'Connected' : 'Connecting…'}</span></div>
   ${pair(here ? (online() ? 'together' : 'near') : 'apart')}
-  ${here ? `<p><span class="dot ${online() ? 'on' : ''}"></span> ${esc(pname())} ${online() ? 'is here now' : 'is away. You can still answer, and it will be waiting.'}</p>`
+  ${here ? `<p><span class="dot ${online() ? 'on' : ''}"></span> ${esc(pname())} ${online() ? 'is here now' : 'is away. You can still answer.'}</p>`
     : `<p>Your room code</p><p class="code">${room.code}</p>${btn('share', 'Send the link', 'go')}<p class="small soft">They can tap the link or type the code. Share it with one person only: anyone with the code can read the room.</p>`}
-  <div class="col">${Object.entries(GAMES).map(([g, [n, d]]) => { const s = status(g); return btn('open', `<b>${n}</b><span class="soft small">${d}</span>${s ? `<span class="tag ${s[1] ? '' : 'w'}">${esc(s[0])}</span>` : ''}`, 'game', g); }).join('')}</div>
-  ${btn('open', 'Everything we’ve answered', 'link', 'recap')}${here ? btn('share', `Room ${room.code}. Send the link again`, 'link') : ''}`;
+  <div class="col">${Object.entries(GAMES).map(([g, [n, d]]) => { const s = status(g); return btn('open', `<b>${n}</b><span class="soft small">${d}</span>${s ? `<span class="tag ${s[1] ? '' : 'w'}">${esc(s[0])}</span>` : ''}`, 'game', g); }).join('')}</div>`;
 }
 const bar = (sub = '') => `<div class="top">${btn('home', 'Back')}<span class="small soft">${esc(sub)}</span></div>`;
 function vJar() {
@@ -232,21 +222,40 @@ function vRecap() {
     const l = DECKS[g].map((_, i) => i).filter(i => both(kOf(g, i)) && (mine().n[kOf(g, i)]));
     return l.length ? `<h2>${g in JARS ? 'Question jar: ' + JARS[g][0].toLowerCase() : GAMES[g][0]}</h2><p class="soft">${esc(score(g))}</p>${l.map(i => `<h3>${esc(qText(g, i))}</h3><div class="col">${bubbles(g, i, kOf(g, i))}</div>`).join('')}` : '';
   }).join('');
-  return `${bar()}${out || `${pair('near')}<h2>Nothing here yet</h2><p>Every answer you reveal together is kept here.</p>`}`;
+  return `<h1>Our answers</h1>${out || `${pair('near')}<h2>Nothing here yet</h2><p>Every answer you reveal together is kept here.</p>`}`;
 }
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let installer = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; render(); });
+addEventListener('appinstalled', () => { installer = null; render(); });
+function vRoom() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const how = installer ? btn('install', 'Install the app', 'go')
+    : ios ? '<p>In Safari, tap the Share button, then <b>Add to Home Screen</b>.</p>'
+    : '<p>In Chrome, open the menu, then tap <b>Add to Home screen</b> or <b>Install app</b>.</p>';
+  return `<h1>Our room</h1><div class="box"><p>Room code</p><p class="code">${room.code}</p>${btn('share', 'Send the link', 'go')}<p class="small soft">Anyone with the code can read the room, so share it with one person only.</p></div>
+  ${standalone() ? '' : `<div class="box"><h2>Put it on your home screen</h2>${how}<p class="small soft">It then opens full screen like an app. If it asks, type your room code and tap your own name to get back in.</p></div>`}
+  ${slot === 'a' ? `<div class="box"><h2>Who are you?</h2>${chooser('swap', kind('a'))}</div>` : ''}${btn('start', 'Go to the start page', 'link')}`;
+}
+const ICON = { home: '<path d="M12 20C2 13 5 5 9 5c2 0 3 2 3 2s1-2 3-2c4 0 7 8-3 15Z"/>', recap: '<path d="M4 5h16v11H11l-4 4v-4H4Z"/><path d="M8 9h8M8 12h5"/>', room: '<path d="M3 12 12 4l9 8M6 10v10h12V10M10 20v-5h4v5"/>' };
+const tabs = () => `<nav aria-label="Main">${[['home', 'Play'], ['recap', 'Answers'], ['room', 'Room']].map(([v, n]) => `<button data-act="open" data-v="${v}" ${screen === v ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[v]}</svg>${n}</button>`).join('')}</nav>`;
+const pageEl = () => app.querySelector('.page');
+const toTop = () => { const p = pageEl(); if (p) p.scrollTop = 0; };
 function render() {
   const f = document.activeElement, id = f && f.id, sel = id && 'selectionStart' in f ? [f.selectionStart, f.selectionEnd] : null;
-  const html = !room ? vStart() : !slot ? vJoin() : screen === 'home' ? vHome() : screen === 'jar' ? vJar() : screen === 'recap' ? vRecap() : vGame(screen);
+  const view = !room ? vStart() : !slot ? vJoin() : screen === 'home' ? vHome() : screen === 'jar' ? vJar() : screen === 'recap' ? vRecap() : screen === 'room' ? vRoom() : vGame(screen);
+  const html = `<div class="page">${view}</div>${slot && ['home', 'recap', 'room'].includes(screen) ? tabs() : ''}`;
   if (html === render.last) return;
+  const y = pageEl() ? pageEl().scrollTop : 0;
   // Reading typed text from draft keeps it when the other phone's update redraws this one.
-  app.innerHTML = html; render.last = html;
+  app.innerHTML = html; render.last = html; pageEl().scrollTop = y;
   const n = id && document.getElementById(id); if (n && n !== document.activeElement && app.contains(n)) { n.focus({ preventScroll: true }); if (sel) n.setSelectionRange(...sel); }
 }
 function toast(t) { const e = document.getElementById('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2500); }
 
 /* ---------- actions ---------- */
 const here = () => kOf(screen, current(screen));
-function answer(o) { const k = here(); mine().a[k] = { ...o }; draft = {}; save(); scrollTo(0, 0); }
+function answer(o) { const k = here(); mine().a[k] = { ...o }; draft = {}; save(); toTop(); }
 async function share() {
   const url = location.href;
   if (navigator.share) { try { await navigator.share({ title: 'Honestly', text: `Play this with me? Room code ${room.code}`, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -260,7 +269,10 @@ const ACT = {
   open: v => { screen = v; draft = {}; },
   home: () => { screen = Object.hasOwn(JARS, screen) ? 'jar' : 'home'; draft = {}; },
   back: () => { location.hash = store.get('last'); },
-  start: () => { location.hash = ''; },
+  start: () => { try { sessionStorage.setItem('honestly:start', 1); } catch {} location.hash = ''; },
+  char: v => { draft.c = v; },
+  swap: v => { mine().c = v; save(); },
+  install: async () => { const i = installer; installer = null; await i.prompt(); render(); },
   share, claim: v => enter(v),
   kme: v => { draft['me' + here()] = +v; },
   kback: () => { delete draft['me' + here()]; },
@@ -278,7 +290,7 @@ const ACT = {
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act; ACT[a](b.dataset.v); render();
-  if (['open', 'home', 'next', 'later'].includes(a)) scrollTo(0, 0);
+  if (['open', 'home', 'next', 'later'].includes(a)) toTop();
 });
 app.addEventListener('input', e => { draft[e.target.id] = e.target.value; });
 app.addEventListener('submit', e => {
@@ -292,7 +304,7 @@ app.addEventListener('submit', e => {
     }
     const code = newCode();
     return derive(code).then(({ id }) => {
-      store.set('room:' + id, { slot: 'a', docs: { a: { ...blank(), v: 1, name }, b: null }, later: {} });
+      store.set('room:' + id, { slot: 'a', docs: { a: { ...blank(), v: 1, name, c: draft.c || 'bear' }, b: null }, later: {} });
       location.hash = code;
     });
   }
@@ -305,6 +317,8 @@ app.addEventListener('submit', e => {
 addEventListener('hashchange', () => location.reload());
 async function boot() {
   const code = cleanCode(location.hash.slice(1));
+  let chose = false; try { chose = sessionStorage.getItem('honestly:start'); } catch {}
+  if (!code && standalone() && !chose && store.get('last')) { location.hash = store.get('last'); return; } // the app reopens our room
   if (!goodCode(code)) { render(); if (code) toast('That room code does not look right'); return; }
   const d = await derive(code); room = { id: d.id, code }; key = d.key;
   const s = store.get('room:' + room.id);
